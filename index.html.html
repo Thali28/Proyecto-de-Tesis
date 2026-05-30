@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistema de Alerta Temprana — UCI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e14;
+    --surface: #111820;
+    --surface2: #1a2332;
+    --border: #1e2d3d;
+    --accent-blue: #4fc3f7;
+    --accent-green: #26a69a;
+    --accent-amber: #ffb300;
+    --accent-red: #ef5350;
+    --text: #cdd6f4;
+    --text-muted: #6272a4;
+    --mono: 'IBM Plex Mono', monospace;
+    --sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    padding: 0;
+  }
+
+  /* HEADER */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo-area { display: flex; align-items: center; gap: 12px; }
+  .logo-badge {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-green));
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+  .logo-text { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--accent-blue); }
+  .logo-sub { font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(38, 166, 154, 0.12);
+    border: 1px solid rgba(38, 166, 154, 0.3);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--accent-green);
+  }
+  .status-dot {
+    width: 6px; height: 6px;
+    background: var(--accent-green);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* LAYOUT */
+  main { padding: 28px 32px; max-width: 1300px; margin: 0 auto; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+  .span-2 { grid-column: span 2; }
+
+  /* CARDS */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent-blue), transparent);
+  }
+  .card-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 16px;
+  }
+
+  /* SECTION LABELS */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    margin-bottom: 12px;
+    margin-top: 28px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* INPUT FORM */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  label { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 4px; }
+  input[type="text"], input[type="number"], textarea, select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus, textarea:focus, select:focus {
+    border-color: var(--accent-blue);
+  }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* SLIDER VARIABLES */
+  .slider-group { margin-bottom: 14px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .slider-name { font-size: 13px; font-weight: 500; }
+  .slider-val {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent-blue);
+  }
+  .slider-desc { font-size: 11px; color: var(--text-muted); margin-bottom: 6px; }
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    appearance: none;
+    background: var(--border);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px; height: 14px;
+    background: var(--accent-blue);
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.3); }
+
+  /* BUTTON */
+  .btn-predict {
+    width: 100%;
+    padding: 14px;
+    margin-top: 20px;
+    background: linear-gradient(135deg, #1565c0, #0288d1);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-predict:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(2, 136, 209, 0.3); }
+  .btn-predict:active { transform: translateY(0); }
+  .btn-predict:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .btn-predict .loading {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* RISK GAUGE */
+  .gauge-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px 0;
+  }
+  .gauge-svg { width: 220px; height: 130px; }
+  .risk-score-display {
+    font-family: var(--mono);
+    font-size: 42px;
+    font-weight: 600;
+    text-align: center;
+    margin-top: -10px;
+    transition: color 0.5s;
+  }
+  .risk-level-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-family: var(--mono);
+    font-size: 12px;
+    font-weight: 600;
+    margin-top: 8px;
+    letter-spacing: 0.05em;
+    transition: all 0.5s;
+  }
+  .level-bajo { background: rgba(38,166,154,0.15); border: 1px solid rgba(38,166,154,0.4); color: var(--accent-green); }
+  .level-medio { background: rgba(255,179,0,0.15); border: 1px solid rgba(255,179,0,0.4); color: var(--accent-amber); }
+  .level-alto { background: rgba(239,83,80,0.15); border: 1px solid rgba(239,83,80,0.4); color: var(--accent-red); }
+
+  /* SHAP BARS */
+  .shap-item {
+    margin-bottom: 16px;
+    animation: fadeSlideIn 0.4s ease forwards;
+    opacity: 0;
+  }
+  @keyframes fadeSlideIn {
+    from { opacity:0; transform: translateX(-10px); }
+    to { opacity:1; transform: translateX(0); }
+  }
+  .shap-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .shap-feature { font-family: var(--mono); font-size: 12px; color: var(--accent-blue); }
+  .shap-value { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .shap-bar-track {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 5px;
+  }
+  .shap-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .shap-interpretation { font-size: 11px; color: var(--text-muted); line-height: 1.4; }
+
+  /* FEATURE VECTOR RADAR */
+  .radar-container { display: flex; justify-content: center; padding: 10px 0; }
+  .radar-svg { width: 200px; height: 200px; }
+
+  /* RECOMMENDATION BOX */
+  .recommendation-box {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-green);
+    border-radius: 8px;
+    padding: 16px 20px;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text);
+    min-height: 80px;
+    transition: border-color 0.5s;
+    font-style: italic;
+    white-space: pre-wrap;
+  }
+
+  /* PIPELINE STEPS */
+  .pipeline {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 28px;
+    overflow-x: auto;
+    padding: 4px 0;
+  }
+  .pipe-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 110px;
+    padding: 10px 8px;
+    position: relative;
+  }
+  .pipe-icon {
+    width: 40px; height: 40px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    margin-bottom: 6px;
+    transition: all 0.3s;
+  }
+  .pipe-step.active .pipe-icon {
+    border-color: var(--accent-blue);
+    background: rgba(79, 195, 247, 0.1);
+    box-shadow: 0 0 16px rgba(79, 195, 247, 0.2);
+    animation: glow 1s infinite alternate;
+  }
+  @keyframes glow {
+    from { box-shadow: 0 0 8px rgba(79, 195, 247, 0.2); }
+    to { box-shadow: 0 0 20px rgba(79, 195, 247, 0.4); }
+  }
+  .pipe-step.done .pipe-icon {
+    border-color: var(--accent-green);
+    background: rgba(38, 166, 154, 0.1);
+  }
+  .pipe-label { font-size: 10px; color: var(--text-muted); text-align: center; font-family: var(--mono); }
+  .pipe-arrow {
+    font-size: 18px;
+    color: var(--border);
+    flex-shrink: 0;
+    transition: color 0.3s;
+  }
+  .pipe-arrow.done { color: var(--accent-green); }
+
+  /* PLACEHOLDER */
+  .placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 16px;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-align: center;
+    gap: 8px;
+  }
+  .placeholder-icon { font-size: 32px; opacity: 0.4; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-area">
+    <div class="logo-badge">🎓</div>
+    <div>
+      <div class="logo-text">SISTEMA DROPOUT ALERT v1.0</div>
+      <div class="logo-sub">Universidad de las Ciencias Informáticas · Programación I</div>
+    </div>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    PIPELINE ACTIVO
+  </div>
+</header>
+
+<main>
+
+  <!-- Pipeline visual -->
+  <div style="margin-bottom:4px;">
+    <div class="section-label">Pipeline KDD</div>
+    <div class="pipeline">
+      <div class="pipe-step" id="step-1">
+        <div class="pipe-icon">📥</div>
+        <div class="pipe-label">Trazas<br>Moodle</div>
+      </div>
+      <div class="pipe-arrow" id="arrow-1">→</div>
+      <div class="pipe-step" id="step-2">
+        <div class="pipe-icon">⚙️</div>
+        <div class="pipe-label">Pipeline<br>KDD</div>
+      </div>
+      <div class="pipe-arrow" id="arrow-2">→</div>
+      <div class="pipe-step" id="step-3">
+        <div class="pipe-icon">🧠</div>
+        <div class="pipe-label">XGBoost<br>Predictor</div>
+      </div>
+      <div class="pipe-arrow" id="arrow-3">→</div>
+      <div class="pipe-step" id="step-4">
+        <div class="pipe-icon">🔍</div>
+        <div class="pipe-label">SHAP<br>XAI</div>
+      </div>
+      <div class="pipe-arrow" id="arrow-4">→</div>
+      <div class="pipe-step" id="step-5">
+        <div class="pipe-icon">💬</div>
+        <div class="pipe-label">LLM<br>Qwen 2.5</div>
+      </div>
+      <div class="pipe-arrow" id="arrow-5">→</div>
+      <div class="pipe-step" id="step-6">
+        <div class="pipe-icon">📋</div>
+        <div class="pipe-label">Recomenda-<br>ción</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="gap:20px;">
+
+    <!-- LEFT PANEL: Input -->
+    <div>
+      <div class="section-label">Datos del Estudiante</div>
+      <div class="card">
+        <div class="card-title">Identificación</div>
+        <div class="form-grid">
+          <div>
+            <label>ID del Estudiante</label>
+            <input type="text" id="student_id" value="C2024-0042" placeholder="C2024-XXXX">
+          </div>
+          <div>
+            <label>Nota de Ingreso UCI (0-100)</label>
+            <input type="number" id="prior_logic" value="42" min="0" max="100">
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">Variables KDD (Simulación)</div>
+      <div class="card">
+        <div class="card-title">Configuración de Variables Normalizadas [0, 1]</div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Índice de Persistencia Lógica</span>
+            <span class="slider-val" id="v-persistence">0.67</span>
+          </div>
+          <div class="slider-desc">Ratio de intentos fallidos en cuestionarios Moodle</div>
+          <input type="range" min="0" max="1" step="0.01" value="0.67" oninput="updateSlider(this,'v-persistence')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Índice de Procrastinación</span>
+            <span class="slider-val" id="v-procrastination">0.58</span>
+          </div>
+          <div class="slider-desc">Demora promedio en entregas respecto a fecha límite</div>
+          <input type="range" min="0" max="1" step="0.01" value="0.58" oninput="updateSlider(this,'v-procrastination')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Consistencia de Estudio</span>
+            <span class="slider-val" id="v-consistency">0.78</span>
+          </div>
+          <div class="slider-desc">Varianza (invertida) entre sesiones de conexión</div>
+          <input type="range" min="0" max="1" step="0.01" value="0.78" oninput="updateSlider(this,'v-consistency')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Integración Social</span>
+            <span class="slider-val" id="v-social">0.08</span>
+          </div>
+          <div class="slider-desc">Participación en hilos y respuestas en foros Moodle</div>
+          <input type="range" min="0" max="1" step="0.01" value="0.08" oninput="updateSlider(this,'v-social')">
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-header">
+            <span class="slider-name">Competencia Lógica Previa</span>
+            <span class="slider-val" id="v-prior">0.42</span>
+          </div>
+          <div class="slider-desc">Nota normalizada de las pruebas de ingreso UCI</div>
+          <input type="range" min="0" max="1" step="0.01" value="0.42" oninput="updateSlider(this,'v-prior')">
+        </div>
+
+        <button class="btn-predict" id="btn-predict" onclick="runPrediction()">
+          <span id="btn-label">⚡ EJECUTAR PIPELINE DE PREDICCIÓN</span>
+          <span class="loading" id="btn-loading">
+            <div class="spinner"></div>
+            Procesando...
+          </span>
+        </button>
+      </div>
+    </div>
+
+    <!-- RIGHT PANEL: Output -->
+    <div>
+      <div class="section-label">Resultado del Sistema</div>
+      
+      <div class="grid-3" style="margin-bottom:20px;">
+        <!-- Gauge -->
+        <div class="card span-2">
+          <div class="card-title">Score de Riesgo</div>
+          <div class="gauge-container">
+            <svg class="gauge-svg" viewBox="0 0 220 130">
+              <defs>
+                <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" style="stop-color:#26a69a"/>
+                  <stop offset="40%" style="stop-color:#ffb300"/>
+                  <stop offset="100%" style="stop-color:#ef5350"/>
+                </linearGradient>
+              </defs>
+              <!-- Background arc -->
+              <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="#1a2332" stroke-width="14" stroke-linecap="round"/>
+              <!-- Colored arc -->
+              <path d="M 20 110 A 90 90 0 0 1 200 110" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round"/>
+              <!-- Needle -->
+              <line id="gauge-needle" x1="110" y1="110" x2="110" y2="30" stroke="#cdd6f4" stroke-width="2.5" stroke-linecap="round"
+                transform="rotate(-90 110 110)"/>
+              <circle cx="110" cy="110" r="6" fill="#cdd6f4"/>
+              <!-- Labels -->
+              <text x="14" y="128" fill="#26a69a" font-size="9" font-family="IBM Plex Mono">0.0</text>
+              <text x="101" y="22" fill="#ffb300" font-size="9" font-family="IBM Plex Mono">0.5</text>
+              <text x="196" y="128" fill="#ef5350" font-size="9" font-family="IBM Plex Mono">1.0</text>
+            </svg>
+            <div class="risk-score-display" id="risk-score-display" style="color:var(--text-muted)">—</div>
+            <div id="risk-level-badge" class="risk-level-badge" style="opacity:0.3; background:var(--surface2); border-color:var(--border); color:var(--text-muted);">
+              PENDIENTE
+            </div>
+          </div>
+        </div>
+
+        <!-- Radar -->
+        <div class="card">
+          <div class="card-title">Vector KDD</div>
+          <div class="radar-container">
+            <svg class="radar-svg" viewBox="0 0 200 200" id="radar-svg">
+              <!-- Rendered by JS -->
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHAP Factors -->
+      <div class="card" style="margin-bottom:20px;">
+        <div class="card-title">Explicación SHAP — Factores de Riesgo</div>
+        <div id="shap-container">
+          <div class="placeholder">
+            <div class="placeholder-icon">🔍</div>
+            <div>Ejecute el pipeline para ver<br>la explicación SHAP</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recommendation -->
+      <div class="card">
+        <div class="card-title">Recomendación Pedagógica (LLM Local)</div>
+        <div class="recommendation-box" id="recommendation-box">
+          Ejecute el pipeline para generar la intervención pedagógica personalizada...
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</main>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────
+const state = {
+  persistence: 0.67,
+  procrastination: 0.58,
+  consistency: 0.78,
+  social: 0.08,
+  prior: 0.42,
+};
+
+const FEATURE_LABELS = {
+  persistence_index: 'Persistencia Lógica',
+  procrastination_index: 'Procrastinación',
+  study_consistency: 'Consist. Estudio',
+  social_integration: 'Integración Social',
+  prior_logic_competence: 'Competencia Previa',
+};
+
+// ── Sliders ────────────────────────────────────────────────────────
+function updateSlider(el, labelId) {
+  const v = parseFloat(el.value).toFixed(2);
+  document.getElementById(labelId).textContent = v;
+  // Update radar preview in real-time
+  const values = getCurrentValues();
+  drawRadar(values, false);
+}
+
+function getCurrentValues() {
+  return {
+    persistence_index: parseFloat(document.querySelectorAll('input[type=range]')[0].value),
+    procrastination_index: parseFloat(document.querySelectorAll('input[type=range]')[1].value),
+    study_consistency: parseFloat(document.querySelectorAll('input[type=range]')[2].value),
+    social_integration: parseFloat(document.querySelectorAll('input[type=range]')[3].value),
+    prior_logic_competence: parseFloat(document.querySelectorAll('input[type=range]')[4].value),
+  };
+}
+
+// ── Radar chart ────────────────────────────────────────────────────
+function drawRadar(values, animated = true) {
+  const svg = document.getElementById('radar-svg');
+  const cx = 100, cy = 105, r = 78;
+  const features = Object.keys(values);
+  const n = features.length;
+  const angles = features.map((_, i) => (Math.PI * 2 * i / n) - Math.PI / 2);
+
+  const getPoint = (angle, radius) => ({
+    x: cx + radius * Math.cos(angle),
+    y: cy + radius * Math.sin(angle),
+  });
+
+  let html = '';
+
+  // Grid circles
+  [0.25, 0.5, 0.75, 1.0].forEach(pct => {
+    const pts = angles.map(a => getPoint(a, r * pct));
+    const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') + ' Z';
+    html += `<path d="${d}" fill="none" stroke="#1e2d3d" stroke-width="1"/>`;
+  });
+
+  // Axes
+  angles.forEach((a, i) => {
+    const p = getPoint(a, r);
+    html += `<line x1="${cx}" y1="${cy}" x2="${p.x.toFixed(1)}" y2="${p.y.toFixed(1)}" stroke="#1e2d3d" stroke-width="1"/>`;
+  });
+
+  // Data polygon
+  const dataPts = angles.map((a, i) => {
+    const v = values[features[i]];
+    return getPoint(a, r * v);
+  });
+  const dataPath = dataPts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ') + ' Z';
+  html += `<path d="${dataPath}" fill="rgba(79,195,247,0.12)" stroke="#4fc3f7" stroke-width="1.5"/>`;
+
+  // Data points
+  dataPts.forEach(p => {
+    html += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="3" fill="#4fc3f7"/>`;
+  });
+
+  // Labels
+  angles.forEach((a, i) => {
+    const p = getPoint(a, r + 14);
+    const label = Object.values(FEATURE_LABELS)[i];
+    const short = label.split(' ')[0];
+    html += `<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" fill="#6272a4" font-size="8" font-family="IBM Plex Mono" text-anchor="middle" dominant-baseline="middle">${short}</text>`;
+  });
+
+  svg.innerHTML = html;
+}
+
+// Initialize radar
+drawRadar(getCurrentValues(), false);
+
+// ── Gauge needle ──────────────────────────────────────────────────
+function setGauge(score) {
+  const needle = document.getElementById('gauge-needle');
+  // -90° = 0.0, 0° = 0.5, +90° = 1.0  → rotation = score*180 - 90
+  const deg = score * 180 - 90;
+  needle.setAttribute('transform', `rotate(${deg} 110 110)`);
+}
+
+// ── Risk color ────────────────────────────────────────────────────
+function getRiskColor(level) {
+  if (level === 'Alto') return 'var(--accent-red)';
+  if (level === 'Medio') return 'var(--accent-amber)';
+  return 'var(--accent-green)';
+}
+function getRiskClass(level) {
+  if (level === 'Alto') return 'level-alto';
+  if (level === 'Medio') return 'level-medio';
+  return 'level-bajo';
+}
+
+// ── Pipeline steps ────────────────────────────────────────────────
+function resetPipeline() {
+  for (let i = 1; i <= 6; i++) {
+    document.getElementById(`step-${i}`)?.classList.remove('active', 'done');
+  }
+  for (let i = 1; i <= 5; i++) {
+    document.getElementById(`arrow-${i}`)?.classList.remove('done');
+  }
+}
+async function animatePipeline() {
+  resetPipeline();
+  for (let i = 1; i <= 6; i++) {
+    await new Promise(r => setTimeout(r, 350));
+    if (i > 1) {
+      document.getElementById(`step-${i-1}`).classList.replace('active','done') ||
+      document.getElementById(`step-${i-1}`).classList.add('done');
+      const arrow = document.getElementById(`arrow-${i-1}`);
+      if (arrow) arrow.classList.add('done');
+    }
+    document.getElementById(`step-${i}`).classList.add('active');
+  }
+  await new Promise(r => setTimeout(r, 400));
+  document.getElementById('step-6').classList.replace('active','done') ||
+  document.getElementById('step-6').classList.add('done');
+}
+
+// ── Mock prediction (simulates backend) ──────────────────────────
+function computeMockPrediction(fv) {
+  // Weighted logistic-like combination matching the thesis domain model
+  const raw = (
+    fv.persistence_index * 0.30 +
+    fv.procrastination_index * 0.25 +
+    fv.study_consistency * 0.20 -
+    fv.social_integration * 0.10 -
+    fv.prior_logic_competence * 0.15 +
+    0.05
+  );
+  const score = Math.max(0, Math.min(1, 1 / (1 + Math.exp(-6 * (raw - 0.4)))));
+
+  let risk_level;
+  if (score <= 0.20) risk_level = 'Bajo';
+  else if (score <= 0.50) risk_level = 'Medio';
+  else risk_level = 'Alto';
+
+  // Simulated SHAP values (proportional to feature × weight)
+  const weights = {
+    persistence_index: 0.30,
+    procrastination_index: 0.25,
+    study_consistency: 0.20,
+    social_integration: -0.10,
+    prior_logic_competence: -0.15,
+  };
+  const shapVals = {};
+  Object.entries(fv).forEach(([k, v]) => {
+    shapVals[k] = parseFloat(((v - 0.5) * weights[k] * 0.8).toFixed(4));
+  });
+  const topFactors = Object.entries(shapVals)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, 3)
+    .map(([feature, shap_value]) => ({ feature, shap_value, feature_value: fv[feature] }));
+
+  const interpretations = {
+    persistence_index: 'Alto número de intentos fallidos en cuestionarios sin lograr completarlos con éxito.',
+    procrastination_index: 'Patrón recurrente de entregas al límite o fuera de la fecha acordada.',
+    study_consistency: 'Sesiones de conexión muy irregulares con largos períodos de inactividad.',
+    social_integration: 'La activa participación en foros reduce el riesgo percibido.',
+    prior_logic_competence: 'Base lógico-matemática previa que actúa como factor protector.',
+  };
+
+  topFactors.forEach(f => { f.interpretation = interpretations[f.feature]; });
+
+  const recommendations = {
+    Alto: `Estimado/a profesor/a: El seguimiento académico del estudiante muestra señales que requieren atención urgente. Se observan dificultades para completar ejercicios de evaluación en múltiples intentos, una tendencia marcada a dejar las tareas para el último momento y hábitos de estudio irregulares con períodos prolongados de ausencia de la plataforma.\n\nSe recomienda iniciar de forma inmediata una conversación individual con el estudiante para identificar las barreras específicas que está enfrentando. Proponga una hoja de ruta personalizada con ejercicios de menor complejidad que refuercen los fundamentos de estructuras de control (bucles y condicionales), comenzando desde problemas de un solo nivel de anidamiento.\n\nConsidere también establecer un calendario de tutorías semanales y conectar al estudiante con grupos de estudio colaborativo del grupo. La intervención temprana en este momento del semestre tiene un alto impacto en la trayectoria final del estudiante.\n\nÁnimo, profesor/a — su atención en este momento puede marcar una diferencia significativa en el desarrollo académico de este estudiante.`,
+    Medio: `Estimado/a profesor/a: El seguimiento del estudiante muestra algunos indicadores que merecen atención preventiva en los próximos días. Se observan ciertas dificultades en la gestión del tiempo para las entregas y una participación moderada en las actividades colaborativas del curso.\n\nSe sugiere una breve conversación de orientación para explorar cómo está manejando la carga de trabajo y si existen obstáculos no visibles. Proponga técnicas sencillas de planificación semanal y recuérdele los recursos de apoyo disponibles en la plataforma.\n\nUn refuerzo positivo sobre sus logros actuales, acompañado de ejercicios de práctica adicionales en las áreas de mayor dificultad, puede ser suficiente para consolidar su proceso de aprendizaje en este momento.`,
+    Bajo: `Estimado/a profesor/a: El estudiante muestra un perfil académico estable con indicadores positivos en la mayoría de las dimensiones evaluadas. Su nivel de competencia lógica previa y la regularidad en sus hábitos de estudio son factores favorables para su progreso en Programación I.\n\nSe recomienda mantener el monitoreo habitual y aprovechar su disposición para participar en actividades de consolidación y extensión del aprendizaje. Puede ser un buen candidato para actividades de mentoría entre pares que también beneficien a sus compañeros.`,
+  };
+
+  return {
+    prediction: { risk_score: parseFloat(score.toFixed(4)), risk_level },
+    xai_explanation: { top_risk_factors: topFactors },
+    pedagogical_recommendation: recommendations[risk_level],
+    feature_vector: fv,
+  };
+}
+
+// ── Main prediction flow ──────────────────────────────────────────
+async function runPrediction() {
+  const btn = document.getElementById('btn-predict');
+  const btnLabel = document.getElementById('btn-label');
+  const btnLoading = document.getElementById('btn-loading');
+
+  btn.disabled = true;
+  btnLabel.style.display = 'none';
+  btnLoading.style.display = 'flex';
+
+  const fv = getCurrentValues();
+
+  // Animate pipeline in parallel
+  animatePipeline();
+  await new Promise(r => setTimeout(r, 2200));
+
+  const result = computeMockPrediction(fv);
+
+  // Update gauge
+  const score = result.prediction.risk_score;
+  const level = result.prediction.risk_level;
+  setGauge(score);
+
+  // Score display
+  const scoreEl = document.getElementById('risk-score-display');
+  scoreEl.textContent = score.toFixed(4);
+  scoreEl.style.color = getRiskColor(level);
+
+  // Level badge
+  const badgeEl = document.getElementById('risk-level-badge');
+  badgeEl.textContent = `● RIESGO ${level.toUpperCase()}`;
+  badgeEl.className = `risk-level-badge ${getRiskClass(level)}`;
+  badgeEl.style.opacity = '1';
+
+  // Radar
+  drawRadar(fv, true);
+
+  // SHAP bars
+  renderShap(result.xai_explanation.top_risk_factors);
+
+  // Recommendation
+  typewriter(result.pedagogical_recommendation);
+
+  // Adjust recommendation border
+  document.getElementById('recommendation-box').style.borderLeftColor = getRiskColor(level);
+
+  btn.disabled = false;
+  btnLabel.style.display = 'block';
+  btnLoading.style.display = 'none';
+}
+
+function renderShap(factors) {
+  const container = document.getElementById('shap-container');
+  const maxAbs = Math.max(...factors.map(f => Math.abs(f.shap_value)));
+
+  container.innerHTML = factors.map((f, i) => {
+    const pct = maxAbs > 0 ? (Math.abs(f.shap_value) / maxAbs * 100) : 0;
+    const color = f.shap_value > 0 ? '#ef5350' : '#26a69a';
+    const sign = f.shap_value > 0 ? '+' : '';
+    const label = FEATURE_LABELS[f.feature] || f.feature;
+    return `
+      <div class="shap-item" style="animation-delay:${i * 0.12}s">
+        <div class="shap-header">
+          <span class="shap-feature">${label}</span>
+          <span class="shap-value" style="color:${color}">${sign}${f.shap_value.toFixed(4)}</span>
+        </div>
+        <div class="shap-bar-track">
+          <div class="shap-bar-fill" style="width:${pct}%; background:${color};"></div>
+        </div>
+        <div class="shap-interpretation">${f.interpretation}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function typewriter(text) {
+  const el = document.getElementById('recommendation-box');
+  el.textContent = '';
+  const delay = ms => new Promise(r => setTimeout(r, ms));
+  for (const char of text) {
+    el.textContent += char;
+    if (char === '.' || char === '\n') await delay(30);
+    else await delay(8);
+  }
+}
+</script>
+</body>
+</html>
